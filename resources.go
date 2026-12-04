@@ -23,6 +23,7 @@ type ResourcesService interface {
 	Create(context.Context, *ResourceCreateRequest) (*Resource, *Response, error)
 	Delete(context.Context, int64) (*Response, error)
 	Update(context.Context, int64, *ResourceUpdateRequest) (*Resource, *Response, error)
+	UpdateSSL(context.Context, int64, *ResourceSSLUpdateRequest) (*Resource, *Response, error)
 	GetDomainName(context.Context, int64) (*DnsCheck, *Response, error)
 	ValidateResourceCreate(ResourceCreateRequest) error
 	ValidateResourceUpdate(ResourceUpdateRequest) error
@@ -111,6 +112,12 @@ func (r ResourceUpdateRequest) MarshalJSON() ([]byte, error) {
 		request
 		SSLType *string `json:"ssl_type,omitempty"`
 	}{request: request(r)})
+}
+
+type ResourceSSLUpdateRequest struct {
+	SSLType *string `json:"ssl_type"`
+	SSLCert *string `json:"service_ssl_crt,omitempty"`
+	SSLKey  *string `json:"service_ssl_key,omitempty"`
 }
 
 // ResourceListOptions specifies the optional query parameters to List method
@@ -228,6 +235,27 @@ func (s *ResourcesServiceOp) Update(ctx context.Context, resourceID int64, reqBo
 
 	if s.ValidateResourceUpdate(*reqBody) != nil {
 		return nil, nil, NewArgError("reqBody", "failed validation")
+	}
+
+	path := fmt.Sprintf("%s/%d", resourcesBasePathV2, resourceID)
+
+	req, err := s.client.NewRequest(ctx, http.MethodPatch, path, reqBody)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	resource := new(Resource)
+	resp, err := s.client.Do(ctx, req, resource)
+	if err != nil {
+		return nil, resp, err
+	}
+
+	return resource, resp, err
+}
+
+func (s *ResourcesServiceOp) UpdateSSL(ctx context.Context, resourceID int64, reqBody *ResourceSSLUpdateRequest) (*Resource, *Response, error) {
+	if reqBody == nil {
+		return nil, nil, NewArgError("reqBody", "cannot be nil")
 	}
 
 	path := fmt.Sprintf("%s/%d", resourcesBasePathV2, resourceID)
