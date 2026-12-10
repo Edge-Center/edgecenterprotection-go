@@ -2,6 +2,7 @@ package edgecenterprotection_go
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 )
@@ -42,12 +43,34 @@ type Origin struct {
 
 // OriginCreateRequest represents a request to create an origin for DDoS protection resource
 type OriginCreateRequest struct {
-	IP          string `json:"origin_data"`
-	Mode        string `json:"origin_mode,omitempty"`
-	Weight      int    `json:"origin_weight,omitempty"`
-	MaxFails    int    `json:"origin_max_fails,omitempty"`
-	FailTimeout int    `json:"origin_fail_timeout,omitempty"`
-	Comment     string `json:"origin_comment,omitempty"`
+	IP           string `json:"origin_data"`
+	Mode         string `json:"origin_mode,omitempty"`
+	Weight       int    `json:"origin_weight,omitempty"`
+	MaxFails     int    `json:"origin_max_fails,omitempty"`
+	FailTimeout  int    `json:"origin_fail_timeout,omitempty"`
+	Comment      string `json:"origin_comment,omitempty"`
+	SendMaxFails bool   `json:"-"`
+	SendComment  bool   `json:"-"`
+}
+
+func (r OriginCreateRequest) MarshalJSON() ([]byte, error) {
+	type request OriginCreateRequest
+
+	wire := struct {
+		request
+		MaxFails *int    `json:"origin_max_fails,omitempty"`
+		Comment  *string `json:"origin_comment,omitempty"`
+	}{request: request(r)}
+
+	if r.SendMaxFails || r.MaxFails != 0 {
+		wire.MaxFails = &r.MaxFails
+	}
+
+	if r.SendComment || r.Comment != "" {
+		wire.Comment = &r.Comment
+	}
+
+	return json.Marshal(wire)
 }
 
 // OriginListOptions specifies the optional query parameters to List method
